@@ -1309,7 +1309,7 @@ q:[["เพนกวินอยู่ที่ไหน",["ขั้วโล�
 ["ทำไมครอบครัวเพนกวินยืนเบียดกัน",["ให้อบอุ่น","🤗"],["ทะเลาะกัน","😠"],["เล่นซ่อนหา","🙈"]]]}
 ];
 /* =================== SAVED STATE (this device) =================== */
-const APP_VER = "v68";   /* keep the same as VERSION in sw.js */
+const APP_VER = "v69";   /* keep the same as VERSION in sw.js */
 const KEY = "kidvocab-v2";
 let S = {off:[], custom:[], upper:false, round:10, stats:{}, prog:{}, days:{}, stickers:{}, storyBest:{}, thOff:[], maMax:10, shapesOff:[], spLevel:"normal", actOff:[], maLevel:"easy", voiceEN:"", voiceTH:"", speed:1};
 try{ const raw = localStorage.getItem(KEY); if(raw) S = Object.assign(S, JSON.parse(raw)); }catch(e){}
@@ -2120,7 +2120,7 @@ const ACTS = {
         opts:list.map(([hh,mm])=>({ok:hh===h&&mm===m,html:clockSvg(hh,mm,"opt"),sayTH:timeSay(hh,mm)})),
         reveal:{big:clockSvg(h,m,"sm"),text:timeTxt(h,m),sayTH:timeSay(h,m)}};
     }},
-  ma_money:{sub:"ma",icon:"🪙",th:"เงินไทย",ds:"เหรียญ แบงก์ นับเงิน ซื้อของ",
+  ma_money:{sub:"ma",icon:"💰",th:"เงินไทย",ds:"เหรียญ แบงก์ นับเงิน ซื้อของ",
     gen:()=>{
       const H=moneyHard(), vals=H?[20,10,5,2,1]:[5,2,1], kind=pick1(H?["sum","sum","pay","pay","one"]:["sum","sum","pay","one"]);
       if(kind==="one"){
@@ -2578,7 +2578,7 @@ const moneyRow = list => `<span class="moneyrow">${list.map(moneySvg).join("")}<
 const moneyHard = () => mHard();
 /* coins that add up to t, using the given values (largest first, then a little shuffled so it is not always the same) */
 function makeChange(t, vals){ const out=[]; let r=t; for(const v of vals){ while(r>=v && (out.length<6)){ out.push(v); r-=v; } } return r===0 ? out : null; }
-const SNACKS=[["🍭","อมยิ้ม"],["🍦","ไอศกรีม"],["🍪","คุกกี้"],["🍌","กล้วย"],["🧃","น้ำผลไม้"],["🍬","ลูกอม"],["🥤","น้ำหวาน"],["🍩","โดนัท"]];
+const SNACKS=[["🍭","อมยิ้ม"],["🍦","ไอศกรีม"],["🍪","คุกกี้"],["🍌","กล้วย"],["🍉","แตงโม"],["🍬","ลูกอม"],["🥤","น้ำหวาน"],["🍩","โดนัท"]];
 /* ---------- practice exam ---------- */
 const EXAM_N = 20, EXAM_SEC = 45;      /* questions, seconds per question on average */
 let EXAM_T = null;
