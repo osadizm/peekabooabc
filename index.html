@@ -224,6 +224,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid 
 .stile:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ticket-2)}
 .stile.used{visibility:hidden}
 .stile.wrong{animation:shake .4s;background:#ffd6d6}
+.pscene{position:relative;width:min(340px,100%);aspect-ratio:3/2;margin:0 auto;container-type:size;
+  background:linear-gradient(#ffffff00 86%,#bfe3a8 86%);border-radius:16px}
+.pscene.sm{width:min(240px,70vw)}
+.pthing,.panimal{position:absolute;transform:translate(-50%,-100%);line-height:1;display:block}
+.pthing svg.ptab{height:100%;width:auto;display:block}
+.pthing.em .shp,.panimal .shp{width:1em;height:1em}
+.pfront{pointer-events:none}
+.pblank{display:inline-block;min-width:2.2em;border-bottom:4px dashed var(--pink);color:var(--pink);text-align:center}
 .sentok{font-family:var(--display);font-weight:700;font-size:1.15em}
 .tile.wrong{background:#fbd0d0;box-shadow:0 5px 0 var(--bad);animation:shake .4s}
 .helprow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -1282,7 +1290,7 @@ q:[["เพนกวินอยู่ที่ไหน",["ขั้วโล�
 ["ทำไมครอบครัวเพนกวินยืนเบียดกัน",["ให้อบอุ่น","🤗"],["ทะเลาะกัน","😠"],["เล่นซ่อนหา","🙈"]]]}
 ];
 /* =================== SAVED STATE (this device) =================== */
-const APP_VER = "v66";   /* keep the same as VERSION in sw.js */
+const APP_VER = "v67";   /* keep the same as VERSION in sw.js */
 const KEY = "kidvocab-v2";
 let S = {off:[], custom:[], upper:false, round:10, stats:{}, prog:{}, days:{}, stickers:{}, storyBest:{}, thOff:[], maMax:10, shapesOff:[], spLevel:"normal", actOff:[], maLevel:"easy", voiceEN:"", voiceTH:"", speed:1};
 try{ const raw = localStorage.getItem(KEY); if(raw) S = Object.assign(S, JSON.parse(raw)); }catch(e){}
@@ -1915,6 +1923,17 @@ const ACTS = {
     items:n=>{ const pool=sentPool(), out=[]; while(out.length<n){ out.push(...shuffle(pool).filter(x=>x!==out[out.length-1])); } return out.slice(0,n); },
     gen:x=>({key:x.t,lang:"en",q:"เรียงคำให้เป็นประโยค",x,listen:()=>say(x.t,0.8),
       reveal:{big:pic(x.e),text:`<span class="sentok">${esc(x.t)}</span><br>${esc(x.th)}`,sayEN:x.t}})},
+  en_prep:{sub:"en",icon:"📍",th:"อยู่ตรงไหน (in · on · under)",ds:"ดูภาพ เลือก in on under next to",
+    items:n=>prepItems(n),
+    gen:x=>{
+      const r=PREP_REF[x.rk], [an,ae,ath]=x.a, all = enLv()==="easy" ? ["in","on","under"] : ["in","on","under","next to"];
+      const sent=`The ${an} is ${x.p} the ${r.n}.`, th=`${ath}อยู่${PREP_TH[x.p]}${r.th}`;
+      return {key:x.rk+x.p+an,lang:"en",q:`The ${an} is <span class="pblank">?</span> the ${r.n}.`,
+        stage:prepScene(x)+(enLv()==="hard"?"":`<div class="hint">${esc(ath)}อยู่ตรงไหนของ${esc(r.th)} ?</div>`),
+        listen:()=>say(`Where is the ${an}?`,0.8), auto:()=>say(`Where is the ${an}?`,0.8), layout:"words",
+        opts:all.map(p=>({ok:p===x.p,html:`<span class="outline wt">${p}</span>`,say:p})),
+        reveal:{big:prepScene(x,true),text:`<span class="sentok">${esc(sent)}</span><br>${esc(th)}`,sayEN:sent}};
+    }},
   en_first:{sub:"en",icon:"🔡",th:"ตัวอักษรตัวแรก",ds:"คำนี้ขึ้นต้นด้วยตัวอะไร",needCat:true,words:true,
     gen:x=>{
       const f=x.w[0], others=shuffle("abcdefghijklmnopqrstuvwxyz".split("").filter(l=>l!==f)).slice(0,3);
@@ -2416,6 +2435,56 @@ const SENTENCES = [
 ].map(([t,e,th])=>({t,e,th,w:t.replace(/[.?!]$/,"").split(" ")}));
 const SENT_EXTRA = ["is","a","the","in","on","big","red","cat","run","my","can","see"];
 const sentPool = () => { const lv=enLv(); return SENTENCES.filter(x=> lv==="easy" ? x.w.length<=3 : lv==="normal" ? x.w.length>=4&&x.w.length<=5 : x.w.length>=5); };
+/* prepositions (in / on / under / next to): a small scene of an animal and a thing, built from layers.
+   top: where the thing's top surface is (fraction of its height from the top); front: for "in", how much of the thing
+   is drawn again in front of the animal (the lower part), so the animal looks inside it */
+const PREP_TABLE=`<svg viewBox="0 0 100 100" class="ptab"><rect x="6" y="34" width="88" height="9" rx="3" fill="#c98a55" stroke="#8a5a34" stroke-width="2.5"/>
+  <rect x="14" y="43" width="7" height="52" rx="2" fill="#b0763f" stroke="#8a5a34" stroke-width="2"/><rect x="79" y="43" width="7" height="52" rx="2" fill="#b0763f" stroke="#8a5a34" stroke-width="2"/></svg>`;
+const PREP_REF = {
+  box:     {e:"📦", n:"box",      th:"กล่อง",   preps:["in","on","next to"], top:.18, front:.45, iny:.36},
+  basket:  {e:"🧺", n:"basket",   th:"ตะกร้า",  preps:["in","next to"],      top:.3,  front:.42, iny:.4},
+  bathtub: {e:"🛁", n:"bathtub",  th:"อ่างอาบน้ำ",preps:["in","next to"],    top:.3,  front:.4, iny:.32},
+  table:   {svg:PREP_TABLE, n:"table", th:"โต๊ะ", preps:["on","under","next to"], top:.34},
+  bed:     {e:"🛏️", n:"bed",      th:"เตียง",   preps:["on","next to"],      top:.6},
+  tree:    {e:"🌳", n:"tree",     th:"ต้นไม้",  preps:["in","under","next to"]},
+  mushroom:{e:"🍄", n:"mushroom", th:"เห็ด",    preps:["on","under","next to"], top:.08},
+  umbrella:{e:"☂️", n:"umbrella", th:"ร่ม",     preps:["under","next to"]}
+};
+const PREP_ANIMAL = [["cat","🐱","แมว"],["dog","🐶","หมา"],["bird","🐦","นก"],["rabbit","🐰","กระต่าย"],["frog","🐸","กบ"],
+  ["mouse","🐭","หนู"],["bear","🐻","หมี"],["monkey","🐒","ลิง"],["duck","🦆","เป็ด"],["turtle","🐢","เต่า"]];
+const PREP_TH = {"in":"ใน","on":"บน","under":"ใต้","next to":"ข้าง ๆ"};
+function prepItems(n){
+  const lv=enLv(), allowed = lv==="easy" ? ["in","on","under"] : ["in","on","under","next to"], out=[];
+  for(let k=0;k<n*3 && out.length<n;k++){
+    const rk=pick1(Object.keys(PREP_REF)), r=PREP_REF[rk], ps=r.preps.filter(p=>allowed.includes(p)); if(!ps.length) continue;
+    const p=pick1(ps), a=pick1(PREP_ANIMAL);
+    if(rk==="tree" && p==="in" && !["bird","monkey","cat"].includes(a[0])) continue;   /* only animals that climb */
+    if(rk==="bathtub" && p==="in" && ["turtle"].includes(a[0])) continue;
+    out.push({rk,p,a,side:Math.random()<.5?-1:1});
+  }
+  return out;
+}
+/* the scene: positions in % of a 3:2 box; the thing stands on the ground line, anchored at its bottom centre */
+function prepScene(x, small){
+  const r=PREP_REF[x.rk], [an,ae]=x.a, G=86, RH=56, AH=24;         /* ground y %, thing height % of box height, animal height % */
+  const ref = r.svg ? `<span class="pthing" style="left:50%;top:${G}%;height:${RH}%">${r.svg}</span>` : `<span class="pthing em" style="left:50%;top:${G}%;font-size:${RH*0.92}cqh">${pic(r.e)}</span>`;
+  let ax=50, ay=G, size=AH, front="", behind=false;
+  const top=G-RH*(1-(r.top??.1));
+  if(x.p==="on"){ ay=top+1; }
+  else if(x.p==="next to"){ ax=50+x.side*31; }
+  else if(x.p==="under"){
+    if(x.rk==="table"){ ay=G; size=AH*.95; behind=true; }
+    else if(x.rk==="umbrella"){ ay=G; size=AH*.85; }
+    else if(x.rk==="mushroom"){ ay=G; size=AH*.8; }
+    else { ay=G; ax=50+x.side*9; size=AH*.85; }                  /* tree: at the foot of the trunk */
+  }
+  else if(x.p==="in"){
+    if(x.rk==="tree"){ ay=G-RH*.42; ax=50+x.side*8; size=AH*.8; }
+    else { ay=G-RH*(r.iny||.3); front=`<span class="pthing em pfront" style="left:50%;top:${G}%;font-size:${RH*0.92}cqh;clip-path:inset(${(1-r.front)*100}% 0 0 0)">${pic(r.e)}</span>`; }
+  }
+  const animal=`<span class="panimal" style="left:${ax}%;top:${ay}%;font-size:${size*0.92}cqh">${pic(ae)}</span>`;
+  return `<div class="pscene ${small?"sm":""}">${behind?animal+ref:ref+animal}${front}</div>`;
+}
 /* =================== GAME ENGINE =================== */
 function weight(x){ const s=stat(x); if(!s) return 2; if(s.w>0&&s.r<3) return 4; if(s.r>=3) return 1; return 2; }
 function pickWords(pool,n){
