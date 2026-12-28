@@ -213,6 +213,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid 
   background-color:var(--ticket);box-shadow:0 5px 0 var(--ticket-2);color:var(--pink-deep);transition:transform .1s}
 .tile:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ticket-2)}
 .tile.used{visibility:hidden}
+.sslots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:flex-end}
+.sslot{font-family:var(--display);font-weight:700;font-size:clamp(22px,3.4vw,32px);min-width:2.6em;height:1.6em;padding:0 .3em;display:grid;place-items:center;
+  border-bottom:4px dashed var(--sky-deep);color:var(--ink)}
+.sslot.filled{border-bottom-style:solid;border-color:var(--ok);animation:pop .35s}
+.sdot{font-family:var(--display);font-weight:700;font-size:clamp(22px,3.4vw,32px);color:var(--ink)}
+.stiles{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.stile{font-family:var(--display);font-weight:700;font-size:clamp(22px,3.6vw,34px);min-height:1.8em;padding:0 .6em;border-radius:14px;border:0;cursor:pointer;
+  background:var(--ticket);color:var(--ink);box-shadow:0 5px 0 var(--ticket-2);touch-action:manipulation}
+.stile:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ticket-2)}
+.stile.used{visibility:hidden}
+.stile.wrong{animation:shake .4s;background:#ffd6d6}
+.sentok{font-family:var(--display);font-weight:700;font-size:1.15em}
 .tile.wrong{background:#fbd0d0;box-shadow:0 5px 0 var(--bad);animation:shake .4s}
 .helprow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 
@@ -1270,7 +1282,7 @@ q:[["เพนกวินอยู่ที่ไหน",["ขั้วโล�
 ["ทำไมครอบครัวเพนกวินยืนเบียดกัน",["ให้อบอุ่น","🤗"],["ทะเลาะกัน","😠"],["เล่นซ่อนหา","🙈"]]]}
 ];
 /* =================== SAVED STATE (this device) =================== */
-const APP_VER = "v60";   /* keep the same as VERSION in sw.js */
+const APP_VER = "v66";   /* keep the same as VERSION in sw.js */
 const KEY = "kidvocab-v2";
 let S = {off:[], custom:[], upper:false, round:10, stats:{}, prog:{}, days:{}, stickers:{}, storyBest:{}, thOff:[], maMax:10, shapesOff:[], spLevel:"normal", actOff:[], maLevel:"easy", voiceEN:"", voiceTH:"", speed:1};
 try{ const raw = localStorage.getItem(KEY); if(raw) S = Object.assign(S, JSON.parse(raw)); }catch(e){}
@@ -1899,6 +1911,10 @@ const ACTS = {
       auto:()=>say(x.w,0.75),listen:()=>say(x.w,0.75),layout:"words",opts:wordOpts(x,distractWords(x,3)),reveal:wordReveal(x)})},
   en_spell:{sub:"en",icon:"✏️",th:"สะกดคำ",ds:"เรียงตัวอักษรให้เป็นคำ",needCat:true,words:true,type:"spell",
     gen:x=>({key:x.w,id:wid(x.cat,x.w),lang:"en",q:"สะกดคำนี้ว่าอย่างไร ?",x,listen:()=>say(x.w,0.75),reveal:wordReveal(x)})},
+  en_sent:{sub:"en",icon:"🧩",th:"เรียงประโยค",ds:"เรียงคำให้เป็นประโยค",type:"sentence",
+    items:n=>{ const pool=sentPool(), out=[]; while(out.length<n){ out.push(...shuffle(pool).filter(x=>x!==out[out.length-1])); } return out.slice(0,n); },
+    gen:x=>({key:x.t,lang:"en",q:"เรียงคำให้เป็นประโยค",x,listen:()=>say(x.t,0.8),
+      reveal:{big:pic(x.e),text:`<span class="sentok">${esc(x.t)}</span><br>${esc(x.th)}`,sayEN:x.t}})},
   en_first:{sub:"en",icon:"🔡",th:"ตัวอักษรตัวแรก",ds:"คำนี้ขึ้นต้นด้วยตัวอะไร",needCat:true,words:true,
     gen:x=>{
       const f=x.w[0], others=shuffle("abcdefghijklmnopqrstuvwxyz".split("").filter(l=>l!==f)).slice(0,3);
@@ -2377,6 +2393,29 @@ function thLetterOpts(x){
 }
 function fillRound(pool,n){ if(!pool.length) return []; let a=[]; while(a.length<n) a=a.concat(shuffle(pool)); return a.slice(0,n); }
 
+/* sentence building: [English sentence, picture, Thai meaning]. Level by length: easy 3 words, normal 4–5, hard 5–6 plus one extra word that does not belong */
+const SENTENCES = [
+ ["I see a cat.","👀🐱","ฉันเห็นแมว"],["I like apples.","😋🍎","ฉันชอบแอปเปิล"],["It is red.","🔴","มันเป็นสีแดง"],["I can run.","🏃","ฉันวิ่งได้"],
+ ["I am happy.","😊","ฉันมีความสุข"],["It is big.","🐘","มันตัวใหญ่"],["I see a bird.","👀🐦","ฉันเห็นนก"],["I like milk.","🥛","ฉันชอบนม"],
+ ["It is hot.","☀️","อากาศร้อน"],["I can swim.","🏊","ฉันว่ายน้ำได้"],["I am hungry.","🤤","ฉันหิว"],["It is blue.","🔵","มันเป็นสีฟ้า"],
+ ["Fish can swim.","🐟","ปลาว่ายน้ำได้"],["Birds can fly.","🐦","นกบินได้"],["I love mom.","👩❤️","ฉันรักแม่"],["Dogs can run.","🐶","หมาวิ่งได้"],
+ ["I see stars.","⭐","ฉันเห็นดาว"],["I am sleepy.","😴","ฉันง่วงนอน"],
+ ["I have a ball.","⚽","ฉันมีลูกบอล"],["The dog is big.","🐶","หมาตัวใหญ่"],["The sun is hot.","☀️","ดวงอาทิตย์ร้อน"],["I have two hands.","✋✋","ฉันมีสองมือ"],
+ ["This is my nose.","👃","นี่คือจมูกของฉัน"],["The cat is small.","🐱","แมวตัวเล็ก"],["I like to read.","📖","ฉันชอบอ่านหนังสือ"],["The apple is red.","🍎","แอปเปิลสีแดง"],
+ ["I can see a fish.","👀🐟","ฉันมองเห็นปลา"],["The banana is yellow.","🍌","กล้วยสีเหลือง"],["I have a red car.","🚗","ฉันมีรถสีแดง"],["It is a rainy day.","🌧️","วันนี้ฝนตก"],
+ ["The baby is sleeping.","👶😴","เด็กทารกกำลังนอนหลับ"],["I brush my teeth.","🦷","ฉันแปรงฟัน"],["This is a frog.","🐸","นี่คือกบ"],["The taxi is yellow.","🚕","รถแท็กซี่สีเหลือง"],
+ ["I like ice cream.","🍦","ฉันชอบไอศกรีม"],["Look at the moon.","🌙","ดูดวงจันทร์สิ"],["The tree is tall.","🌳","ต้นไม้สูง"],["I wash my hands.","🧼🙌","ฉันล้างมือ"],
+ ["My shirt is blue.","👕","เสื้อของฉันสีฟ้า"],["The monkey likes bananas.","🐒🍌","ลิงชอบกล้วย"],["There are two cats.","🐱🐱","มีแมวสองตัว"],
+ ["The cat is on the bed.","🐱🛏️","แมวอยู่บนเตียง"],["I can see a red car.","👀🚗","ฉันมองเห็นรถสีแดง"],["The bird is in the tree.","🐦🌳","นกอยู่บนต้นไม้"],
+ ["I have three red apples.","🍎🍎🍎","ฉันมีแอปเปิลสีแดงสามลูก"],["The ball is under the bed.","⚽🛏️","ลูกบอลอยู่ใต้เตียง"],["The fish is in the water.","🐟💧","ปลาอยู่ในน้ำ"],
+ ["I go to school by bus.","🏫🚌","ฉันไปโรงเรียนด้วยรถบัส"],["The elephant has a long nose.","🐘","ช้างมีจมูกยาว"],["It is cold in winter.","⛄","ฤดูหนาวอากาศหนาว"],
+ ["I eat rice every day.","🍚","ฉันกินข้าวทุกวัน"],["The sun is in the sky.","☀️","ดวงอาทิตย์อยู่บนท้องฟ้า"],["I can ride a bike.","🚲","ฉันขี่จักรยานได้"],
+ ["She has a pink dress.","👗","เธอมีชุดสีชมพู"],["The car is on the road.","🚗🛣️","รถอยู่บนถนน"],["I put on my shoes.","👟","ฉันใส่รองเท้า"],
+ ["We play in the park.","🌳⚽","พวกเราเล่นในสวน"],["The flower is very pretty.","🌸","ดอกไม้สวยมาก"],["I drink water every day.","💧","ฉันดื่มน้ำทุกวัน"],
+ ["The rabbit is eating a carrot.","🐰🥕","กระต่ายกำลังกินแครอท"],["My dad has a big car.","👨🚙","พ่อของฉันมีรถคันใหญ่"]
+].map(([t,e,th])=>({t,e,th,w:t.replace(/[.?!]$/,"").split(" ")}));
+const SENT_EXTRA = ["is","a","the","in","on","big","red","cat","run","my","can","see"];
+const sentPool = () => { const lv=enLv(); return SENTENCES.filter(x=> lv==="easy" ? x.w.length<=3 : lv==="normal" ? x.w.length>=4&&x.w.length<=5 : x.w.length>=5); };
 /* =================== GAME ENGINE =================== */
 function weight(x){ const s=stat(x); if(!s) return 2; if(s.w>0&&s.r<3) return 4; if(s.r>=3) return 1; return 2; }
 function pickWords(pool,n){
@@ -2420,6 +2459,7 @@ function showQ(){
   screen({stars:true, back:backOf(G.act)});
   if(G.def.type==="spell") return spellQ(q);
   if(G.def.type==="trace") return traceQ(q);
+  if(G.def.type==="sentence") return sentQ(q);
   const g = el(`<div class="game">${boardHtml(q,q.stage)}<div class="choices ${q.layout||"words"} ${q.optCls||""}"></div></div>`);
   const ch = g.querySelector(".choices");
   q.opts.forEach(o=>{
@@ -2516,6 +2556,35 @@ function spellQ(q){
   };
   g.querySelector(".listen").onclick=()=>{hush();say(x.w,0.75);};
   app.append(g);
+}
+/* tap the words in order. A wrong word shakes and counts as a mistake; the right one moves up into the sentence */
+function sentQ(q){
+  const x=q.x, words=x.w, hard=enLv()==="hard";
+  const extra = hard ? shuffle(SENT_EXTRA.filter(w=>!words.some(v=>v.toLowerCase()===w))).slice(0,1) : [];
+  const tiles=shuffle(words.concat(extra));
+  let pos=0;
+  const g=el(`<div class="game">${boardHtml(q,`<div class="picture sm pop">${pic(x.e)}</div><div class="hint">${esc(x.th)}</div>`)}<div class="spellbox">
+      <div class="sslots">${words.map(()=>`<span class="sslot"></span>`).join("")}<span class="sdot">.</span></div>
+      <div class="stiles">${tiles.map(w=>`<button class="stile" data-w="${esc(w.toLowerCase())}">${esc(w)}</button>`).join("")}</div>
+      <div class="helprow"><button class="chipbtn">💡 ช่วยหน่อย</button></div></div></div>`);
+  const slots=[...g.querySelectorAll(".sslot")];
+  const fill=t=>{ slots[pos].textContent=words[pos]; slots[pos].classList.add("filled"); t.classList.add("used"); pos++;
+    if(pos>=words.length){ G.locked=true; win(q); } };
+  g.querySelectorAll(".stile").forEach(t=>t.onclick=()=>{
+    if(G.locked||t.classList.contains("used")) return;
+    hush(); const need=words[pos].toLowerCase();
+    if(t.dataset.w===need){ say(words[pos],0.85); fill(t); }
+    else{ G.tries++; G.wrong++; t.classList.remove("wrong"); void t.offsetWidth; t.classList.add("wrong"); say(t.textContent,0.85); }
+  });
+  g.querySelector(".helprow .chipbtn").onclick=()=>{
+    if(G.locked) return; const need=words[pos].toLowerCase();
+    const t=[...g.querySelectorAll(".stile:not(.used)")].find(t=>t.dataset.w===need);
+    if(t){ G.tries++; G.wrong++; hush(); say(words[pos],0.85); fill(t); }
+  };
+  g.querySelector(".listen").onclick=()=>{hush();say(x.t,0.8);};
+  app.append(g);
+  /* read the Thai meaning; on the easy level also read the sentence itself */
+  later(()=>{ if(G.q!==q) return; enLv()==="easy" ? sayTH(x.th,()=>later(()=>say(x.t,0.8),250)) : sayTH(x.th); },300);
 }
 function finish(){
   const s=G.score, R=G.round, msg = s>=R*.9?"สุดยอดเลย!":s>=R*.6?"เก่งมาก!":"พยายามดีมาก!";
