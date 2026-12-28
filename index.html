@@ -232,6 +232,25 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid 
 .pthing.em .shp,.panimal .shp{width:1em;height:1em}
 .pfront{pointer-events:none}
 .pblank{display:inline-block;min-width:2.2em;border-bottom:4px dashed var(--pink);color:var(--pink);text-align:center}
+.clockwrap{display:grid;place-items:center}
+.clock{width:min(220px,55vw);height:auto;display:block}
+.clock.sm{width:min(150px,40vw)}
+.clock.opt{width:100%;max-width:130px}
+.clockopts .ticket{padding:8px}
+.moneyrow{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;font-size:clamp(24px,5vw,34px)}
+.money.coin{height:auto;display:block}
+.money.note{width:4.2em;height:auto;display:block}
+.moneybig{display:grid;place-items:center;font-size:clamp(34px,8vw,52px)}
+.moneybig .moneyrow{font-size:inherit;gap:10px}
+.moneybig>.money.coin{width:3em!important}
+.moneyopts .ticket{padding:10px}
+.pricetag{display:inline-block;background:#fff;border:3px dashed var(--pink);border-radius:14px;padding:4px 16px;font-family:var(--display);font-weight:700;font-size:28px;color:var(--pink-deep);margin-top:6px}
+.exambtn{display:flex;align-items:center;gap:14px;width:100%;margin-top:16px;padding:16px 20px;border-radius:24px;border:4px solid #fff;background:#fff3c4;box-shadow:0 7px 0 rgba(107,74,58,.12);text-align:left;cursor:pointer;color:var(--ink)}
+.exambtn .ic{font-size:46px;line-height:1}
+.exambtn b{display:block;font-size:24px}
+.exambtn small{font-size:16px;opacity:.8}
+#examclock{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:50;background:#fff;border-radius:999px;padding:6px 16px;font-family:var(--display);font-weight:700;font-size:20px;color:var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.12)}
+#examclock.low{color:#dc2626}
 .sentok{font-family:var(--display);font-weight:700;font-size:1.15em}
 .tile.wrong{background:#fbd0d0;box-shadow:0 5px 0 var(--bad);animation:shake .4s}
 .helprow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -1290,7 +1309,7 @@ q:[["เพนกวินอยู่ที่ไหน",["ขั้วโล�
 ["ทำไมครอบครัวเพนกวินยืนเบียดกัน",["ให้อบอุ่น","🤗"],["ทะเลาะกัน","😠"],["เล่นซ่อนหา","🙈"]]]}
 ];
 /* =================== SAVED STATE (this device) =================== */
-const APP_VER = "v67";   /* keep the same as VERSION in sw.js */
+const APP_VER = "v68";   /* keep the same as VERSION in sw.js */
 const KEY = "kidvocab-v2";
 let S = {off:[], custom:[], upper:false, round:10, stats:{}, prog:{}, days:{}, stickers:{}, storyBest:{}, thOff:[], maMax:10, shapesOff:[], spLevel:"normal", actOff:[], maLevel:"easy", voiceEN:"", voiceTH:"", speed:1};
 try{ const raw = localStorage.getItem(KEY); if(raw) S = Object.assign(S, JSON.parse(raw)); }catch(e){}
@@ -1572,7 +1591,7 @@ function spendStickers(n){ const used=[];
   return used; }
 
 function home(){
-  stopFun(); hush(); app.innerHTML=""; window.scrollTo(0,0);
+  stopFun(); hush(); examStop(); app.innerHTML=""; window.scrollTo(0,0);
   const top = el(`<div class="toprow"><button class="chipbtn" id="book">📒 สติกเกอร์ ${stickerTotal()} · ⭐ ${starCount()}</button><button class="chipbtn" id="par">👨‍👩‍👧 สำหรับผู้ปกครอง</button></div>`);
   top.querySelector("#book").onclick=stickerBook; top.querySelector("#par").onclick=gate;
   top.prepend(soundBtn());
@@ -1584,6 +1603,8 @@ function home(){
     b.onclick=()=>hub(k); g.append(b);
   }
   app.append(g);
+  if(actOn("exam")){ const ex=el(`<button class="exambtn"><span class="ic">📝</span><span><b>ข้อสอบจำลอง</b><small>${EXAM_N} ข้อ · ทุกวิชา · จับเวลา ${Math.round(EXAM_N*EXAM_SEC/60)} นาที</small></span></button>`);
+    ex.onclick=()=>start("exam"); app.append(ex); }
   app.append(el(`<div class="tip">💡 ทุกเกมมีปุ่ม 🔊 ให้ฟังโจทย์ซ้ำ เปิดเสียงลำโพงไว้ด้วย เล่นจบรอบโดยตอบผิดไม่เกิน 1 ครั้ง ได้สติกเกอร์ 1 ดวง · สติกเกอร์ 5 ดวงแลกดาวได้ 1 ดวง · ดาวครบ ${STAR_GOAL} ดวงแลกเงิน ${STAR_BAHT} บาท (นิทานและเกมสนุกไม่มีสติกเกอร์)</div>`));
 }
 
@@ -2083,6 +2104,50 @@ const ACTS = {
       listen:()=>sayTH(thName(x)),reveal:{big:`<span class="thbig">${x.c}</span>${x.e?esc(x.e):""}`,text:`${x.c} ${x.w}`,sayTH:thName(x)}})},
 
   /* ---------- Math (numbers stay within the parent's chosen range) ---------- */
+  ma_clock:{sub:"ma",icon:"🕐",th:"ดูนาฬิกา",ds:()=>"อ่านเวลาเต็มชั่วโมง"+(S.maLevel==="easy"?"":" และครึ่งชั่วโมง"),
+    gen:()=>{
+      const H=S.maLevel!=="easy", h=1+rnd(12), m=H&&Math.random()<.5?30:0;
+      const near=new Set([h+":"+m]); let guard=0;
+      while(near.size<4 && guard++<50){ const hh=((h-1+pick1([-2,-1,1,2,3,6]))%12+12)%12+1, mm=H?pick1([0,30]):0; near.add(hh+":"+mm); }
+      if(m===30 && near.size===4){ const alt=(h%12+1)+":30"; if(!near.has(alt)){ [...near].slice(-1).forEach(x=>near.delete(x)); near.add(alt); } }
+      const list=shuffle([...near].map(x=>x.split(":").map(Number)));
+      if(Math.random()<.6) return {key:"ck"+h+m,lang:"th",q:"นาฬิกาบอกเวลาเท่าไร ?",
+        stage:`<div class="clockwrap">${clockSvg(h,m)}</div><div class="hint">เข็มสั้นบอกชั่วโมง · เข็มยาวบอกนาที</div>`,layout:"words",
+        opts:list.map(([hh,mm])=>({ok:hh===h&&mm===m,html:`<span class="outline tx">${timeTxt(hh,mm)}</span>`,sayTH:timeSay(hh,mm)})),
+        reveal:{big:clockSvg(h,m,"sm"),text:`${timeTxt(h,m)}<br>${m?"เข็มยาวชี้เลข 6 คือ 30 นาที":"เข็มยาวชี้เลข 12 คือเต็มชั่วโมง"} · เข็มสั้น${m?"อยู่ระหว่างเลข "+h+" กับ "+(h%12+1):"ชี้เลข "+h}`,sayTH:timeSay(h,m)}};
+      return {key:"ct"+h+m,lang:"th",q:`นาฬิกาเรือนไหนบอกเวลา ${timeTxt(h,m)} ?`,sayQ:`นาฬิกาเรือนไหน บอกเวลา ${timeSay(h,m)}`,
+        stage:`<div class="bigword">${timeTxt(h,m)}</div>`,layout:"pics",optCls:"clockopts",
+        opts:list.map(([hh,mm])=>({ok:hh===h&&mm===m,html:clockSvg(hh,mm,"opt"),sayTH:timeSay(hh,mm)})),
+        reveal:{big:clockSvg(h,m,"sm"),text:timeTxt(h,m),sayTH:timeSay(h,m)}};
+    }},
+  ma_money:{sub:"ma",icon:"🪙",th:"เงินไทย",ds:"เหรียญ แบงก์ นับเงิน ซื้อของ",
+    gen:()=>{
+      const H=moneyHard(), vals=H?[20,10,5,2,1]:[5,2,1], kind=pick1(H?["sum","sum","pay","pay","one"]:["sum","sum","pay","one"]);
+      if(kind==="one"){
+        const v=pick1(H?[1,2,5,10,20]:[1,2,5,10]);
+        return {key:"mo"+v,lang:"th",q:v===20?"ธนบัตรนี้ราคากี่บาท ?":"เหรียญนี้ราคากี่บาท ?",stage:`<div class="moneybig">${moneySvg(v)}</div>`,layout:"words",
+          opts:numOpts(v,shuffle([1,2,5,10,20].filter(x=>x!==v)).slice(0,3).concat(v).sort((a,b)=>a-b)).map(o=>({...o,html:`<span class="outline">${o.html.replace(/<[^>]+>/g,"")} บาท</span>`,sayTH:o.sayTH+" บาท"})),
+          reveal:{big:moneySvg(v),text:`${v===20?"ธนบัตร":"เหรียญ"} ${v} บาท`,sayTH:`${v===20?"ธนบัตร":"เหรียญ"} ${v} บาท`}};
+      }
+      if(kind==="sum"){
+        const n=2+rnd(H?3:2), coins=Array.from({length:n},()=>pick1(vals)).sort((a,b)=>b-a), t=coins.reduce((a,b)=>a+b,0);
+        return {key:"ms"+coins.join("-"),lang:"th",q:"รวมเป็นเงินกี่บาท ?",stage:`<div class="moneybig">${moneyRow(coins)}</div><div class="hint">${coins.join(" + ")} = ?</div>`,layout:"words",
+          opts:numOpts(t,shuffle(nearNums(t,1,H?60:25))).map(o=>({...o,html:`<span class="outline">${o.html.replace(/<[^>]+>/g,"")}</span>`})),
+          reveal:{big:`<span class="bigletter">${t}</span>`,text:`${coins.join(" + ")} = ${t} บาท`,sayTH:`รวมเป็นเงิน ${t} บาท`}};
+      }
+      const [se,sn]=pick1(SNACKS), price=H?6+rnd(25):3+rnd(8);
+      const right=makeChange(price, vals.filter(v=>v<=price||v===1)) || makeChange(price,[1]);
+      const wrongs=new Set(); let guard=0;
+      while(wrongs.size<2 && guard++<40){ const d=pick1([-3,-2,-1,1,2,3]), t=price+d; if(t<1) continue; const c=makeChange(t, shuffle(vals).sort((a,b)=>b-a)); if(c) wrongs.add(c.join("-")); }
+      const sets=shuffle([right.join("-"),...wrongs]).map(x=>x.split("-").map(Number));
+      return {key:"mp"+price+sn,lang:"th",q:`${sn}ราคา ${price} บาท จ่ายชุดไหนพอดี ?`,sayQ:`${sn} ราคา ${price} บาท จ่ายชุดไหน พอดี`,
+        stage:`<div class="picture sm pop">${pic(se)}</div><div class="pricetag">${price} บาท</div>`,layout:"words",optCls:"moneyopts",
+        opts:sets.map(c=>({ok:c.join("-")===right.join("-"),html:moneyRow(c),sayTH:`${c.reduce((a,b)=>a+b,0)} บาท`})),
+        reveal:{big:moneyRow(right),text:`${right.join(" + ")} = ${price} บาท พอดี`,sayTH:`${right.join(" บวก ")} ได้ ${price} บาท พอดี`}};
+    }},
+  exam:{sub:"exam",icon:"📝",th:"ข้อสอบจำลอง",ds:"ทุกวิชา จับเวลา",hidden:true,
+    items:n=>examItems(n),
+    gen:x=>{ const a=ACTS[x.k]; const q=a.gen(x.it); return Object.assign({},q,{key:x.k+"|"+q.key,tag:SUBJ[a.sub].th}); }},
   ma_count:{sub:"ma",icon:"🍎",th:"นับจำนวน",ds:()=>`นับว่ามีกี่ชิ้น 1–${MAX()}`,
     gen:()=>{
       const M=MAX(), n=1+rnd(M), e=pick1(COUNT_EMOJI);
@@ -2485,6 +2550,54 @@ function prepScene(x, small){
   const animal=`<span class="panimal" style="left:${ax}%;top:${ay}%;font-size:${size*0.92}cqh">${pic(ae)}</span>`;
   return `<div class="pscene ${small?"sm":""}">${behind?animal+ref:ref+animal}${front}</div>`;
 }
+/* ---------- clock ---------- */
+function clockSvg(h,m,cls=""){
+  const ha=((h%12)+m/60)*30, ma=m*6, num=Array.from({length:12},(_,i)=>{ const n=i+1, a=n*30*Math.PI/180; return `<text x="${50+38*Math.sin(a)}" y="${50-38*Math.cos(a)+4.5}">${n}</text>`; }).join("");
+  const ticks=Array.from({length:60},(_,i)=>{ const a=i*6*Math.PI/180, r1=i%5?45:43; return `<line x1="${50+r1*Math.sin(a)}" y1="${50-r1*Math.cos(a)}" x2="${50+47*Math.sin(a)}" y2="${50-47*Math.cos(a)}" stroke-width="${i%5?.6:1.4}"/>`; }).join("");
+  return `<svg class="clock ${cls}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#fff" stroke="#ef7f9a" stroke-width="3"/>
+    <g stroke="#6b4a3a">${ticks}</g><g font-family="Fredoka,sans-serif" font-weight="700" font-size="11" fill="#6b4a3a" text-anchor="middle">${num}</g>
+    <line x1="50" y1="50" x2="${50+23*Math.sin(ha*Math.PI/180)}" y2="${50-23*Math.cos(ha*Math.PI/180)}" stroke="#d9577a" stroke-width="5.5" stroke-linecap="round"/>
+    <line x1="50" y1="50" x2="${50+35*Math.sin(ma*Math.PI/180)}" y2="${50-35*Math.cos(ma*Math.PI/180)}" stroke="#4a90c2" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="3.5" fill="#6b4a3a"/></svg>`;
+}
+const timeTxt = (h,m) => `${h}.${m?"30":"00"} น.`;
+const timeSay = (h,m) => m ? `${h} นาฬิกา 30 นาที` : `${h} นาฬิกา`;
+/* ---------- Thai money (drawn, so every device shows the same coins) ---------- */
+const COIN = {1:{r:17,fill:"#d9dde3",edge:"#9aa3ad"},2:{r:19,fill:"#e8c45a",edge:"#b8902a"},5:{r:21,fill:"#d9dde3",edge:"#8d969f"},10:{r:23,fill:"#d9dde3",edge:"#8d969f",core:"#e8c45a"}};
+function moneySvg(v){
+  if(v===20) return `<svg class="money note" viewBox="0 0 120 62" aria-hidden="true"><rect x="2" y="2" width="116" height="58" rx="6" fill="#8fd19e" stroke="#3f8f55" stroke-width="3"/>
+    <circle cx="86" cy="31" r="17" fill="#c5ebcc" stroke="#3f8f55" stroke-width="2"/><text x="34" y="42" font-family="Fredoka,sans-serif" font-weight="700" font-size="30" fill="#1f5e33" text-anchor="middle">20</text>
+    <text x="86" y="37" font-family="Itim,sans-serif" font-size="14" fill="#1f5e33" text-anchor="middle">บาท</text></svg>`;
+  const c=COIN[v], R=c.r;
+  return `<svg class="money coin" viewBox="0 0 ${2*R+4} ${2*R+4}" style="width:${(2*R+4)/50*2.2}em" aria-hidden="true">
+    <circle cx="${R+2}" cy="${R+2}" r="${R}" fill="${c.fill}" stroke="${c.edge}" stroke-width="2.5"/>
+    ${c.core?`<circle cx="${R+2}" cy="${R+2}" r="${R*.66}" fill="${c.core}" stroke="#b8902a" stroke-width="1.5"/>`:`<circle cx="${R+2}" cy="${R+2}" r="${R-4}" fill="none" stroke="${c.edge}" stroke-width="1" stroke-dasharray="2 2"/>`}
+    <text x="${R+2}" y="${R+2+R*.38}" font-family="Fredoka,sans-serif" font-weight="700" font-size="${R*1.05}" fill="#4d3b2f" text-anchor="middle">${v}</text></svg>`;
+}
+const moneyRow = list => `<span class="moneyrow">${list.map(moneySvg).join("")}</span>`;
+const moneyHard = () => mHard();
+/* coins that add up to t, using the given values (largest first, then a little shuffled so it is not always the same) */
+function makeChange(t, vals){ const out=[]; let r=t; for(const v of vals){ while(r>=v && (out.length<6)){ out.push(v); r-=v; } } return r===0 ? out : null; }
+const SNACKS=[["🍭","อมยิ้ม"],["🍦","ไอศกรีม"],["🍪","คุกกี้"],["🍌","กล้วย"],["🧃","น้ำผลไม้"],["🍬","ลูกอม"],["🥤","น้ำหวาน"],["🍩","โดนัท"]];
+/* ---------- practice exam ---------- */
+const EXAM_N = 20, EXAM_SEC = 45;      /* questions, seconds per question on average */
+let EXAM_T = null;
+function examStop(){ if(EXAM_T){ clearInterval(EXAM_T); EXAM_T=null; } const t=document.getElementById("examclock"); if(t) t.remove(); }
+function examPool(){
+  return Object.entries(ACTS).filter(([k,a])=>["en","th","ma","sp"].includes(a.sub) && !a.hidden && !a.type && actOn(k) && !(a.needSound&&S.mute) && k!=="story_q");
+}
+function examItems(n){
+  const pool=examPool(), subs=["en","th","ma","sp"], out=[];
+  for(let i=0;i<n;i++){
+    const sub=subs[i%4], acts=pool.filter(([k,a])=>a.sub===sub); if(!acts.length) continue;
+    const [k,a]=pick1(acts);
+    let it;
+    if(a.words){ const w=chosen("mix"); if(!w.length) continue; it=pick1(w); }
+    else if(a.items){ const l=a.items(1); if(!l||!l.length) continue; it=l[0]; }
+    out.push({k,it});
+  }
+  return shuffle(out);
+}
 /* =================== GAME ENGINE =================== */
 function weight(x){ const s=stat(x); if(!s) return 2; if(s.w>0&&s.r<3) return 4; if(s.r>=3) return 1; return 2; }
 function pickWords(pool,n){
@@ -2498,7 +2611,7 @@ function pickWords(pool,n){
   }
   return out;
 }
-function backOf(act){ if(act==="story_q") return ()=>readStory(G.cat); const a=ACTS[act]; return a.needCat ? ()=>pickCat(act) : ()=>hub(a.sub); }
+function backOf(act){ if(act==="exam") return home; if(act==="story_q") return ()=>readStory(G.cat); const a=ACTS[act]; return a.needCat ? ()=>pickCat(act) : ()=>hub(a.sub); }
 function start(act, cat){
   const def=ACTS[act]; let round=+S.round||10;
   if(def.needSound && S.mute){ toast("เกมนี้ต้องฟังเสียง<br>แตะ 🔇 ที่มุมบนเพื่อเปิดเสียงก่อนนะ"); return; }
@@ -2509,7 +2622,15 @@ function start(act, cat){
     items = pickWords(pool, round);
   } else if(def.items){ items = def.items(round); if(!items.length){ hub(def.sub); return; } }
   if(act==="story_q"){ items=STORIES[cat].q.slice(); round=items.length; }
+  if(act==="exam"){ items=def.items(EXAM_N); round=items.length; if(!round){ toast("ยังไม่มีเกมที่เปิดให้เล่น"); return; } }
   G = {act, def, cat, items, i:0, score:0, round, tries:0, wrong:0, locked:false, last:null, active:true, seen:new Set()};
+  examStop();
+  if(act==="exam"){ G.tags={}; G.t0=Date.now(); G.limit=round*EXAM_SEC;
+    EXAM_T=setInterval(()=>{ if(!G.active||G.act!=="exam"){ examStop(); return; }
+      const left=G.limit-Math.floor((Date.now()-G.t0)/1000);
+      let t=document.getElementById("examclock"); if(!t){ t=el(`<div id="examclock"></div>`); document.body.append(t); }
+      t.textContent=`⏱️ ${Math.floor(Math.max(0,left)/60)}:${String(Math.max(0,left)%60).padStart(2,"0")}`; t.classList.toggle("low",left<=60);
+      if(left<=0){ G.timeUp=true; examStop(); hush(); finish(); } },500); }
   showQ();
 }
 /* a question already asked in this round is generated again (up to 40 tries), so a round rarely repeats itself */
@@ -2565,6 +2686,7 @@ function answer(btn,o){
 }
 function record(q){
   const first = G.tries===0;
+  if(q.tag && G.tags){ const t=G.tags[q.tag]||(G.tags[q.tag]={r:0,t:0}); t.t++; if(first) t.r++; }
   const p = S.prog[G.act] || (S.prog[G.act]={r:0,t:0}); p.t++; if(first) p.r++;
   if(q.id){ const s=S.stats[q.id]||(S.stats[q.id]={r:0,w:0}); if(first) s.r++; else { s.w++; s.r=0; } }
   save();
@@ -2657,7 +2779,11 @@ function sentQ(q){
 }
 function finish(){
   const s=G.score, R=G.round, msg = s>=R*.9?"สุดยอดเลย!":s>=R*.6?"เก่งมาก!":"พยายามดีมาก!";
-  G.active=false;
+  G.active=false; examStop();
+  const exam = G.act==="exam", used=exam?Math.round((Date.now()-G.t0)/1000):0;
+  const examBox = !exam ? "" : `<p style="font-size:17px;margin:8px 0 0">${G.timeUp?`⏰ หมดเวลา ทำได้ ${G.i} จาก ${R} ข้อ`:`ใช้เวลา ${Math.floor(used/60)} นาที ${used%60} วินาที`}</p>
+    <div class="tablewrap" style="margin-top:12px"><table class="rep"><tr><th style="text-align:left">วิชา</th><th>ถูก (ครั้งแรก)</th></tr>${Object.entries(G.tags||{}).map(([k,v])=>`<tr><td style="text-align:left">${k}</td><td class="n">${v.r===v.t?"✅":v.r/v.t>=.6?"🙂":"🔁"} ${v.r} / ${v.t}</td></tr>`).join("")}</table></div>
+    <p style="font-size:15px;margin:6px 0 0">🔁 = ควรฝึกวิชานั้นเพิ่ม</p>`;
   if(G.act==="story_q") S.storyBest[G.cat]=Math.max(S.storyBest[G.cat]||0, s);
   S.days[today()] = (S.days[today()]||0)+1;
   const W=G.wrong||0, story = G.act==="story_q", earn = !story && W<=1, bad = !story && !earn && penBad() && s < R*.5, got=[]; let lost="", prize="";
@@ -2676,12 +2802,13 @@ function finish(){
   const {act,cat}=G, def=ACTS[act];
   screen({stars:true, back:backOf(act)});
   const e=el(`<div class="end"><h2 class="outline">${msg}</h2><div class="big">${"⭐".repeat(Math.max(1,Math.round(s/R*5)))}</div>
-    <p style="font-size:20px;margin:0">ตอบถูกในครั้งแรก ${s} จาก ${R} ข้อ<br>${def.th}${act==="story_q" ? " · "+esc(STORIES[cat].t) : cat ? " · "+(cat==="mix"?"รวมทุกหมวด":CAT[cat].th) : ""}</p>
+    <p style="font-size:20px;margin:0">ตอบถูกในครั้งแรก ${s} จาก ${R} ข้อ<br>${def.th}${act==="exam" ? "" : act==="story_q" ? " · "+esc(STORIES[cat].t) : cat ? " · "+(cat==="mix"?"รวมทุกหมวด":CAT[cat].th) : ""}</p>
+    ${examBox}
     ${story?"":`<div class="prize ${earn?"":"lost"}">${prize}</div>${earn?"":`<p style="font-size:17px;margin:10px 0 0">ตอบผิดไม่เกิน 1 ครั้ง จะได้สติกเกอร์นะ ลองใหม่อีกครั้ง!</p>`}`}
     <div class="acts2"><button class="next">🔁 เล่นอีกครั้ง</button><button class="chipbtn" id="b2">📒 สมุดสติกเกอร์</button><button class="chipbtn" id="b3"><i class="chev l"></i>เลือกเกมอื่น</button></div></div>`);
   e.querySelector(".next").onclick=()=>start(act,cat);
   e.querySelector("#b2").onclick=stickerBook;
-  e.querySelector("#b3").onclick=()=>hub(def.sub);
+  e.querySelector("#b3").onclick=()=>act==="exam"?home():hub(def.sub);
   app.append(e);
   say(s>=R*.6?"Excellent!":"Well done!",0.9);
 }
